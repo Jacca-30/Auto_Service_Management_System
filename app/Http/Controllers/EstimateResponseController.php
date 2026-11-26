@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\EstimateService;
 use App\Models\Estimate;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
@@ -27,59 +28,26 @@ class EstimateResponseController extends Controller
         return view('estimates.response', compact('estimate', 'token'));
     }
 
-    public function approve(Request $request, string $token): RedirectResponse
-    {
-        return $this->respond($token, 'approved');
+    public function approve(
+        EstimateService $estimateService,
+        string $token
+    ): RedirectResponse {
+        return $this->respond($estimateService, $token, 'approved');
     }
 
-    public function reject(Request $request, string $token): RedirectResponse
-    {
-        return $this->respond($token, 'rejected');
+    public function reject(
+        EstimateService $estimateService,
+        string $token
+    ): RedirectResponse {
+        return $this->respond($estimateService, $token, 'rejected');
     }
 
-    private function respond(string $token, string $status): RedirectResponse
-    {
-        $result = DB::transaction(function () use ($token, $status) {
-            $estimate = Estimate::query()
-                ->where('approval_token_hash', hash('sha256', $token))
-                ->lockForUpdate()
-                ->first();
-
-            if (
-                !$estimate ||
-                !$estimate->is_current ||
-                $estimate->status !== 'sent' ||
-                !$estimate->expires_at ||
-                $estimate->expires_at->isPast()
-            ) {
-                return false;
-            }
-
-            $repairOrder = $estimate->repairOrder()
-                ->lockForUpdate()
-                ->first();
-
-            if (!$repairOrder || $repairOrder->status !== 'awaiting_approval') {
-                return false;
-            }
-
-            $estimate->status = $status;
-
-            if ($status === 'approved') {
-                $estimate->approved_at = now();
-                $repairOrder->status = 'in_repair';
-            } else {
-                $estimate->rejected_at = now();
-                $repairOrder->status = 'diagnosing';
-            }
-
-            $estimate->approval_token_hash = null;
-
-            $estimate->save();
-            $repairOrder->save();
-
-            return true;
-        });
+    private function respond(
+        EstimateService $estimateService,
+        string $token,
+        string $status
+    ): RedirectResponse {
+        $result = $estimateService->respond($token, $status);
 
         if (!$result) {
             return redirect()->route('estimates.result', [

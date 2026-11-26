@@ -5,11 +5,40 @@ namespace App\Services;
 use App\Models\Customer;
 use App\Models\CustomerVehicle;
 use App\Models\Vehicle;
+use Illuminate\Support\Facades\DB;
 
 class CustomerVehicleService
 {
-    public function attachVehicle(Customer $customer, array $data): CustomerVehicle
-    {
+    /**
+     * Sukuria klientą ir priskiria jam automobilį.
+     */
+    public function createCustomerWithVehicle(
+        int $tenantId,
+        array $data
+    ): Customer {
+        return DB::transaction(function () use ($tenantId, $data) {
+            $customer = new Customer([
+                'name' => $data['name'],
+                'email' => $data['email'],
+                'phone' => $data['phone'],
+            ]);
+
+            $customer->tenant_id = $tenantId;
+            $customer->save();
+
+            $this->attachVehicle($customer, $data);
+
+            return $customer;
+        });
+    }
+
+    /**
+     * Priskiria klientui esamą arba naują automobilį.
+     */
+    public function attachVehicle(
+        Customer $customer,
+        array $data
+    ): CustomerVehicle {
         if ($data['vehicle_mode'] === 'existing') {
             $vehicle = Vehicle::findOrFail($data['vehicle_id']);
         } else {
@@ -36,4 +65,18 @@ class CustomerVehicleService
             'reg_cert_number' => $data['reg_cert_number'] ?? null,
         ]);
     }
+
+
+    /**
+     * Priskiria automobilį klientui vienoje transakcijoje.
+     */
+    public function attachVehicleWithTransaction(
+        Customer $customer,
+        array $data
+    ): CustomerVehicle {
+        return DB::transaction(function () use ($customer, $data) {
+            return $this->attachVehicle($customer, $data);
+        });
+    }
+
 }

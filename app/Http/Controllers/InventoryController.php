@@ -3,13 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\InventoryItem;
-use App\Models\InventoryMovement;
+use App\Services\InventoryService;
 use App\Models\RepairOrder;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 
 class InventoryController extends Controller
 {
@@ -62,78 +60,49 @@ class InventoryController extends Controller
             ->with('success', 'Inventoriaus prekė sėkmingai pridėta.');
     }
 
-    public function receive(Request $request, int $id): RedirectResponse
-    {
+    public function receive(
+        Request $request,
+        InventoryService $inventoryService,
+        int $id
+    ): RedirectResponse {
         $validated = $request->validate([
             'quantity' => ['required', 'numeric', 'gt:0'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        DB::transaction(function () use ($request, $id, $validated) {
-            $item = InventoryItem::query()
-                ->lockForUpdate()
-                ->findOrFail($id);
+        $inventoryService->receive(
+            $id,
+            $request->user()->tenant_id,
+            $request->user()->id,
+            (float) $validated['quantity'],
+            $validated['notes'] ?? null
+        );
 
-            $item->quantity += $validated['quantity'];
-            $item->save();
-
-            $movement = new InventoryMovement();
-            $movement->tenant_id = $request->user()->tenant_id;
-            $movement->inventory_item_id = $item->id;
-            $movement->performed_by = $request->user()->id;
-            $movement->type = 'received';
-            $movement->quantity = $validated['quantity'];
-            $movement->notes = $validated['notes'] ?? null;
-            $movement->save();
-        });
-
-        return back()->with('success', 'Atsargos sėkmingai papildytos.');
+        return back()->with(
+            'success',
+            'Atsargos sėkmingai papildytos.'
+        );
     }
 
-    public function consume(Request $request, int $id): RedirectResponse
-    {
+    public function consume(
+        Request $request,
+        InventoryService $inventoryService,
+        int $id
+    ): RedirectResponse {
         $validated = $request->validate([
             'repair_order_id' => ['required', 'integer'],
             'quantity' => ['required', 'numeric', 'gt:0'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        DB::transaction(function () use ($request, $id, $validated) {
-
-            $repairOrder = RepairOrder::query()
-                ->forTenant($request->user()->tenant_id)
-                ->findOrFail($validated['repair_order_id']);
-
-            if ($repairOrder->status !== 'in_repair') {
-                throw ValidationException::withMessages([
-                    'repair_order_id' => 'Dalys gali būti naudojamos tik vykdomam remontui.',
-                ]);
-            }
-
-            $item = InventoryItem::query()
-                ->lockForUpdate()
-                ->findOrFail($id);
-
-            if ((float) $item->quantity < (float) $validated['quantity']) {
-                throw ValidationException::withMessages([
-                    'quantity' => 'Nepakanka atsargų. Turimas kiekis: '
-                        . $item->quantity . ' ' . $item->unit,
-                ]);
-            }
-
-            $item->quantity -= $validated['quantity'];
-            $item->save();
-
-            $movement = new InventoryMovement();
-            $movement->tenant_id = $request->user()->tenant_id;
-            $movement->inventory_item_id = $item->id;
-            $movement->repair_order_id = $repairOrder->id;
-            $movement->performed_by = $request->user()->id;
-            $movement->type = 'used';
-            $movement->quantity = $validated['quantity'];
-            $movement->notes = $validated['notes'] ?? null;
-            $movement->save();
-        });
+        $inventoryService->consume(
+            $id,
+            (int) $validated['repair_order_id'],
+            $request->user()->tenant_id,
+            $request->user()->id,
+            (float) $validated['quantity'],
+            $validated['notes'] ?? null
+        );
 
         return back()->with(
             'success',

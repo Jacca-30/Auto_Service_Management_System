@@ -8,7 +8,6 @@ use App\Services\CustomerVehicleService;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
-use Illuminate\Support\Facades\DB;
 
 class CustomerVehicleController extends Controller
 {
@@ -31,6 +30,7 @@ class CustomerVehicleController extends Controller
 
         return view('customer-vehicles.create', compact('customer', 'vehicles'));
     }
+
 
     public function store(
         Request $request,
@@ -63,13 +63,10 @@ class CustomerVehicleController extends Controller
             'reg_cert_number' => ['nullable', 'string', 'max:100'],
         ]);
 
-        DB::transaction(function () use (
+        $customerVehicleService->attachVehicleWithTransaction(
             $customer,
-            $validated,
-            $customerVehicleService
-        ) {
-            $customerVehicleService->attachVehicle($customer, $validated);
-        });
+            $validated
+        );
 
         return redirect()
             ->route('customers.index')
