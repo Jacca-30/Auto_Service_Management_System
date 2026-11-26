@@ -4,9 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\Customer;
 use App\Models\Vehicle;
+use App\Services\CustomerVehicleService;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
+use Illuminate\Support\Facades\DB;
 
 class CustomerVehicleController extends Controller
 {
@@ -22,16 +24,33 @@ class CustomerVehicleController extends Controller
     {
         $customer = Customer::findOrFail($customerId);
 
-        return view('customer-vehicles.create', compact('customer'));
+        $vehicles = Vehicle::query()
+            ->orderBy('make')
+            ->orderBy('model')
+            ->get();
+
+        return view('customer-vehicles.create', compact('customer', 'vehicles'));
     }
 
-    public function store(Request $request, int $customerId): RedirectResponse
-    {
+    public function store(
+        Request $request,
+        int $customerId,
+        CustomerVehicleService $customerVehicleService
+    ): RedirectResponse {
         $customer = Customer::findOrFail($customerId);
 
         $validated = $request->validate([
-            'make' => ['required', 'string', 'max:100'],
-            'model' => ['required', 'string', 'max:100'],
+            'vehicle_mode' => ['required', 'in:existing,new'],
+
+            'vehicle_id' => [
+                'required_if:vehicle_mode,existing',
+                'nullable',
+                'integer',
+                'exists:vehicles,id',
+            ],
+
+            'make' => ['required_if:vehicle_mode,new', 'nullable', 'string', 'max:100'],
+            'model' => ['required_if:vehicle_mode,new', 'nullable', 'string', 'max:100'],
             'year' => ['nullable', 'integer', 'min:1886', 'max:' . (date('Y') + 1)],
             'fuel_type' => ['nullable', 'string', 'max:50'],
             'engine_code' => ['nullable', 'string', 'max:50'],
@@ -44,25 +63,13 @@ class CustomerVehicleController extends Controller
             'reg_cert_number' => ['nullable', 'string', 'max:100'],
         ]);
 
-        $vehicleData = [
-            'make' => $validated['make'],
-            'model' => $validated['model'],
-            'year' => $validated['year'] ?? null,
-            'fuel_type' => $validated['fuel_type'] ?? null,
-            'engine_code' => $validated['engine_code'] ?? null,
-            'engine_displacement_cm3' => $validated['engine_displacement_cm3'] ?? null,
-            'engine_power_kw' => $validated['engine_power_kw'] ?? null,
-            'transmission_type' => $validated['transmission_type'] ?? null,
-        ];
-
-        $vehicle = Vehicle::firstOrCreate($vehicleData);
-
-        $customer->customerVehicles()->create([
-            'vehicle_id' => $vehicle->id,
-            'vin' => $validated['vin'] ?? null,
-            'license_plate' => $validated['license_plate'] ?? null,
-            'reg_cert_number' => $validated['reg_cert_number'] ?? null,
-        ]);
+        DB::transaction(function () use (
+            $customer,
+            $validated,
+            $customerVehicleService
+        ) {
+            $customerVehicleService->attachVehicle($customer, $validated);
+        });
 
         return redirect()
             ->route('customers.index')

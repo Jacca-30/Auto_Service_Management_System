@@ -4,232 +4,173 @@
 @section('title', 'Pridėti automobilį')
 
 @section('content')
-
-    <div class="mb-8">
-        <a href="{{ route('customers.index') }}"
-           class="text-sm font-medium text-blue-600 hover:text-blue-800">
-            ← Grįžti į klientų sąrašą
-        </a>
-
-        <h1 class="mt-4 text-3xl font-bold text-slate-800">
-            Pridėti automobilį
-        </h1>
-
-        <p class="mt-2 text-sm text-slate-500">
-            Klientas:
-            <span class="font-semibold text-slate-700">{{ $customer->name }}</span>
-        </p>
-    </div>
-
-    @if ($errors->any())
-        <div class="mb-6 rounded-lg border border-red-200 bg-red-50 p-4 text-red-700">
-            <p class="mb-2 font-semibold">Nepavyko išsaugoti automobilio:</p>
-
-            <ul class="list-inside list-disc space-y-1 text-sm">
-                @foreach ($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
+    <div class="max-w-4xl mx-auto">
+        <div class="mb-6">
+            <h1 class="text-2xl font-bold text-gray-900">Pridėti automobilį</h1>
+            <p class="mt-1 text-sm text-gray-600">
+                Klientas: {{ $customer->name }}
+            </p>
         </div>
-    @endif
 
-    <div class="max-w-4xl rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        @if ($errors->any())
+            <div class="mb-6 rounded-lg bg-red-50 p-4 text-red-700">
+                <ul class="list-disc pl-5">
+                    @foreach ($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
 
-        <form method="POST" action="{{ route('customers.vehicles.store', $customer->id) }}" class="space-y-8">
+        <form method="POST" action="{{ route('customers.vehicles.store', $customer->id) }}"
+              class="space-y-6 rounded-xl bg-white p-6 shadow">
             @csrf
 
-            <section>
-                <div class="mb-5 border-b border-slate-200 pb-4">
-                    <h2 class="text-xl font-bold text-slate-800">
-                        🚗 Automobilio techniniai duomenys
-                    </h2>
+            <div>
+                <label for="vehicle_mode" class="block text-sm font-medium text-gray-700">
+                    Automobilio pasirinkimas
+                </label>
+                <select name="vehicle_mode" id="vehicle_mode"
+                        class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm">
+                    <option value="existing" {{ old('vehicle_mode', 'existing') === 'existing' ? 'selected' : '' }}>
+                        Pasirinkti iš katalogo
+                    </option>
+                    <option value="new" {{ old('vehicle_mode') === 'new' ? 'selected' : '' }}>
+                        Sukurti naują automobilį
+                    </option>
+                </select>
+            </div>
 
-                    <p class="mt-1 text-sm text-slate-500">
-                        Įveskite pagrindinę informaciją apie automobilį.
-                    </p>
-                </div>
+            <div id="existing-vehicle-fields">
+                <label for="vehicle_id" class="block text-sm font-medium text-gray-700">
+                    Automobilis iš katalogo
+                </label>
 
-                <div class="grid gap-5 sm:grid-cols-2">
+                <select name="vehicle_id" id="vehicle_id"
+                        class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm">
+                    @include('components.vehicle-options')
+                </select>
+            </div>
 
+            <div id="new-vehicle-fields" class="hidden space-y-4">
+                <h2 class="text-lg font-semibold text-gray-900">Naujo automobilio duomenys</h2>
+
+                <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                     <div>
-                        <label for="make" class="mb-2 block text-sm font-semibold text-slate-700">
-                            Markė *
-                        </label>
-                        <input type="text" id="make" name="make"
-                               value="{{ old('make') }}" required
-                               class="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-                               placeholder="Pvz., BMW">
-                        @error('make')
-                        <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                        @enderror
+                        <label for="make" class="block text-sm font-medium text-gray-700">Markė</label>
+                        <input type="text" name="make" id="make" value="{{ old('make') }}"
+                               class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm">
                     </div>
 
                     <div>
-                        <label for="model" class="mb-2 block text-sm font-semibold text-slate-700">
-                            Modelis *
-                        </label>
-                        <input type="text" id="model" name="model"
-                               value="{{ old('model') }}" required
-                               class="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-                               placeholder="Pvz., 530d">
-                        @error('model')
-                        <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                        @enderror
+                        <label for="model" class="block text-sm font-medium text-gray-700">Modelis</label>
+                        <input type="text" name="model" id="model" value="{{ old('model') }}"
+                               class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm">
                     </div>
 
                     <div>
-                        <label for="year" class="mb-2 block text-sm font-semibold text-slate-700">
-                            Pagaminimo metai
-                        </label>
-                        <input type="number" id="year" name="year"
-                               value="{{ old('year') }}"
-                               class="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-                               placeholder="Pvz., 2018">
-                        @error('year')
-                        <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                        @enderror
+                        <label for="year" class="block text-sm font-medium text-gray-700">Pagaminimo metai</label>
+                        <input type="number" name="year" id="year" value="{{ old('year') }}"
+                               class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm">
                     </div>
 
                     <div>
-                        <label for="fuel_type" class="mb-2 block text-sm font-semibold text-slate-700">
-                            Kuro tipas
-                        </label>
-                        <input type="text" id="fuel_type" name="fuel_type"
-                               value="{{ old('fuel_type') }}"
-                               class="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-                               placeholder="Pvz., Dyzelinas">
-                        @error('fuel_type')
-                        <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                        @enderror
+                        <label for="fuel_type" class="block text-sm font-medium text-gray-700">Kuro tipas</label>
+                        <select name="fuel_type" id="fuel_type"
+                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm">
+                            <option value="">Pasirinkite</option>
+                            @foreach (['Benzinas', 'Dyzelinas', 'Hibridas', 'Elektra', 'Dujos'] as $fuel)
+                                <option value="{{ $fuel }}" {{ old('fuel_type') === $fuel ? 'selected' : '' }}>
+                                    {{ $fuel }}
+                                </option>
+                            @endforeach
+                        </select>
                     </div>
 
                     <div>
-                        <label for="engine_type" class="mb-2 block text-sm font-semibold text-slate-700">
-                            Variklio tipas
-                        </label>
-                        <input type="text" id="engine_type" name="engine_type"
-                               value="{{ old('engine_type') }}"
-                               class="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-                               placeholder="Pvz., R6">
-                        @error('engine_type')
-                        <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                        @enderror
+                        <label for="engine_code" class="block text-sm font-medium text-gray-700">Variklio kodas</label>
+                        <input type="text" name="engine_code" id="engine_code" value="{{ old('engine_code') }}"
+                               class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm">
                     </div>
 
                     <div>
-                        <label for="engine_displacement_cm3" class="mb-2 block text-sm font-semibold text-slate-700">
-                            Variklio darbinis tūris (cm³)
+                        <label for="engine_displacement_cm3" class="block text-sm font-medium text-gray-700">
+                            Variklio tūris (cm³)
                         </label>
-                        <input type="number" id="engine_displacement_cm3"
-                               name="engine_displacement_cm3"
+                        <input type="number" name="engine_displacement_cm3" id="engine_displacement_cm3"
                                value="{{ old('engine_displacement_cm3') }}"
-                               class="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-                               placeholder="Pvz., 2993">
-                        @error('engine_displacement_cm3')
-                        <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                        @enderror
+                               class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm">
                     </div>
 
                     <div>
-                        <label for="engine_power_kw" class="mb-2 block text-sm font-semibold text-slate-700">
-                            Variklio galia (kW)
+                        <label for="engine_power_kw" class="block text-sm font-medium text-gray-700">
+                            Galia (kW)
                         </label>
-                        <input type="number" id="engine_power_kw" name="engine_power_kw"
+                        <input type="number" name="engine_power_kw" id="engine_power_kw"
                                value="{{ old('engine_power_kw') }}"
-                               class="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-                               placeholder="Pvz., 195">
-                        @error('engine_power_kw')
-                        <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                        @enderror
+                               class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm">
                     </div>
 
                     <div>
-                        <label for="transmission_type" class="mb-2 block text-sm font-semibold text-slate-700">
+                        <label for="transmission_type" class="block text-sm font-medium text-gray-700">
                             Pavarų dėžė
                         </label>
-                        <input type="text" id="transmission_type" name="transmission_type"
-                               value="{{ old('transmission_type') }}"
-                               class="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-                               placeholder="Pvz., Automatinė">
-                        @error('transmission_type')
-                        <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                        @enderror
+                        <select name="transmission_type" id="transmission_type"
+                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm">
+                            <option value="">Pasirinkite</option>
+                            @foreach (['Mechaninė', 'Automatinė'] as $transmission)
+                                <option value="{{ $transmission }}"
+                                    {{ old('transmission_type') === $transmission ? 'selected' : '' }}>
+                                    {{ $transmission }}
+                                </option>
+                            @endforeach
+                        </select>
                     </div>
-
                 </div>
-            </section>
+            </div>
 
-            <section>
-                <div class="mb-5 border-b border-slate-200 pb-4">
-                    <h2 class="text-xl font-bold text-slate-800">
-                        📋 Registracijos duomenys
-                    </h2>
+            <div class="border-t border-gray-200 pt-6">
+                <h2 class="mb-4 text-lg font-semibold text-gray-900">Automobilio registracijos duomenys</h2>
 
-                    <p class="mt-1 text-sm text-slate-500">
-                        Automobilio identifikavimo ir registracijos informacija.
-                    </p>
-                </div>
-
-                <div class="grid gap-5 sm:grid-cols-2">
-
+                <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                     <div>
-                        <label for="vin" class="mb-2 block text-sm font-semibold text-slate-700">
-                            VIN kodas
-                        </label>
-                        <input type="text" id="vin" name="vin" maxlength="17"
+                        <label for="vin" class="block text-sm font-medium text-gray-700">VIN kodas</label>
+                        <input type="text" name="vin" id="vin" maxlength="17"
                                value="{{ old('vin') }}"
-                               class="w-full rounded-lg border border-slate-300 px-4 py-3 uppercase outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-                               placeholder="17 simbolių VIN kodas">
-                        @error('vin')
-                        <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                        @enderror
+                               class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm">
                     </div>
 
                     <div>
-                        <label for="license_plate" class="mb-2 block text-sm font-semibold text-slate-700">
+                        <label for="license_plate" class="block text-sm font-medium text-gray-700">
                             Valstybinis numeris
                         </label>
-                        <input type="text" id="license_plate" name="license_plate"
+                        <input type="text" name="license_plate" id="license_plate"
                                value="{{ old('license_plate') }}"
-                               class="w-full rounded-lg border border-slate-300 px-4 py-3 uppercase outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-                               placeholder="Pvz., ABC123">
-                        @error('license_plate')
-                        <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                        @enderror
+                               class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm">
                     </div>
 
-                    <div class="sm:col-span-2">
-                        <label for="reg_cert_number" class="mb-2 block text-sm font-semibold text-slate-700">
+                    <div>
+                        <label for="reg_cert_number" class="block text-sm font-medium text-gray-700">
                             Registracijos liudijimo numeris
                         </label>
-                        <input type="text" id="reg_cert_number" name="reg_cert_number"
+                        <input type="text" name="reg_cert_number" id="reg_cert_number"
                                value="{{ old('reg_cert_number') }}"
-                               class="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-                               placeholder="Registracijos liudijimo numeris">
-                        @error('reg_cert_number')
-                        <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                        @enderror
+                               class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm">
                     </div>
-
                 </div>
-            </section>
+            </div>
 
-            <div class="flex flex-wrap justify-end gap-3 border-t border-slate-200 pt-6">
-
+            <div class="flex items-center justify-between border-t border-gray-200 pt-6">
                 <a href="{{ route('customers.index') }}"
-                   class="rounded-lg border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">
-                    Atšaukti
+                   class="text-sm font-medium text-gray-600 hover:text-gray-900">
+                    Atgal
                 </a>
 
                 <button type="submit"
-                        class="rounded-lg bg-blue-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700">
+                        class="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700">
                     Išsaugoti automobilį
                 </button>
-
             </div>
-
         </form>
-
     </div>
-
 @endsection
