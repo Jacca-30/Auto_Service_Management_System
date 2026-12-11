@@ -21,7 +21,7 @@ class EstimateService
         );
     }
 
-    private function calculateTotal(array $items): float
+    private function calculateEstimateTotal(array $items): float
     {
         $total = 0;
 
@@ -32,7 +32,7 @@ class EstimateService
         return round($total, 2);
     }
 
-    private function expirePreviousEstimate(
+    private function invalidatePreviousEstimate(
         RepairOrder $repairOrder
     ): void {
         $previousEstimate = $repairOrder->estimates()
@@ -54,7 +54,7 @@ class EstimateService
         $previousEstimate->save();
     }
 
-    private function prepareItems(
+    private function prepareEstimateItems(
         RepairOrder $repairOrder,
         array $items
     ): array {
@@ -108,7 +108,7 @@ class EstimateService
         }
     }
 
-    public function canCreate(RepairOrder $repairOrder): bool
+    public function canCreateEstimate(RepairOrder $repairOrder): bool
     {
         return in_array($repairOrder->status, [
                 'diagnosing',
@@ -123,7 +123,7 @@ class EstimateService
         array $items,
         int $userId
     ): Estimate {
-        $items = $this->prepareItems($repairOrder, $items);
+        $items = $this->prepareEstimateItems($repairOrder, $items);
 
         return DB::transaction(function () use (
             $repairOrder,
@@ -135,7 +135,7 @@ class EstimateService
                 ->lockForUpdate()
                 ->findOrFail($repairOrder->id);
 
-            if (!$this->canCreate($repairOrder)) {
+            if (!$this->canCreateEstimate($repairOrder)) {
                 throw ValidationException::withMessages([
                     'repair_order' =>
                         'Netinkama remonto būsena sąmatai kurti.',
@@ -144,14 +144,14 @@ class EstimateService
 
             $version = $repairOrder->estimates()->max('version') + 1;
 
-            $this->expirePreviousEstimate($repairOrder);
+            $this->invalidatePreviousEstimate($repairOrder);
 
             $estimate = $repairOrder->estimates()->make();
 
             $estimate->created_by = $userId;
             $estimate->version = $version;
             $estimate->status = 'draft';
-            $estimate->total_amount = $this->calculateTotal($items);
+            $estimate->total_amount = $this->calculateEstimateTotal($items);
             $estimate->is_current = true;
             $estimate->save();
 
@@ -205,7 +205,7 @@ class EstimateService
         $repairOrder->save();
     }
 
-    public function respond(string $token, string $status): bool
+    public function processCustomerDecision(string $token, string $status): bool
     {
         if (!in_array($status, ['approved', 'rejected'], true)) {
             return false;

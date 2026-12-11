@@ -25,7 +25,7 @@ class EstimateController extends Controller
         $this->authorize('update', $repairOrder);
 
         abort_unless(
-            $estimateService->canCreate($repairOrder),
+            $estimateService->canCreateEstimate($repairOrder),
             403,
             'Netinkama remonto būsena sąmatai kurti.'
         );

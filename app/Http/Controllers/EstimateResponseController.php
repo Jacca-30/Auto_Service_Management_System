@@ -4,10 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Services\EstimateService;
 use App\Models\Estimate;
-use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
-use Illuminate\Support\Facades\DB;
 
 class EstimateResponseController extends Controller
 {
@@ -32,22 +30,22 @@ class EstimateResponseController extends Controller
         EstimateService $estimateService,
         string $token
     ): RedirectResponse {
-        return $this->respond($estimateService, $token, 'approved');
+        return $this->handleCustomerDecision($estimateService, $token, 'approved');
     }
 
     public function reject(
         EstimateService $estimateService,
         string $token
     ): RedirectResponse {
-        return $this->respond($estimateService, $token, 'rejected');
+        return $this->handleCustomerDecision($estimateService, $token, 'rejected');
     }
 
-    private function respond(
+    private function handleCustomerDecision(
         EstimateService $estimateService,
         string $token,
         string $status
     ): RedirectResponse {
-        $result = $estimateService->respond($token, $status);
+        $result = $estimateService->processCustomerDecision($token, $status);
 
         if (!$result) {
             return redirect()->route('estimates.result', [

@@ -89,7 +89,7 @@ test('does not consume more inventory than available', function () {
         'status' => 'in_repair',
     ]);
 
-    expect(fn () => app(InventoryService::class)->consume(
+    expect(fn () => app(InventoryService::class)->consumeFromInventory(
         $item->id,
         $repairOrder->id,
         $tenant->id,

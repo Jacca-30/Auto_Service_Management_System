@@ -95,7 +95,7 @@ class InventoryController extends Controller
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        $inventoryService->consume(
+        $inventoryService->consumeFromInventory(
             $id,
             (int) $validated['repair_order_id'],
             $request->user()->tenant_id,

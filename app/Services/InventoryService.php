@@ -42,7 +42,7 @@ class InventoryService
         });
     }
 
-    public function consume(
+    public function consumeFromInventory(
         int $itemId,
         int $repairOrderId,
         int $tenantId,
@@ -144,31 +144,31 @@ class InventoryService
                     ->lockForUpdate()
                     ->findOrFail($inventoryItemId);
 
-                $alreadyUsed = InventoryMovement::query()
+                $usedQuantity = InventoryMovement::query()
                     ->where('tenant_id', $tenantId)
                     ->where('repair_order_id', $repairOrder->id)
                     ->where('inventory_item_id', $item->id)
                     ->where('type', 'used')
                     ->sum('quantity');
 
-                $remaining = round(
-                    $requiredQuantity - (float) $alreadyUsed,
+                $remainingQuantity = round(
+                    $requiredQuantity - (float) $usedQuantity,
                     2
                 );
 
-                if ($remaining <= 0) {
+                if ($remainingQuantity <= 0) {
                     continue;
                 }
 
-                if ((float) $item->quantity < $remaining) {
+                if ((float) $item->quantity < $remainingQuantity) {
                     throw ValidationException::withMessages([
                         'inventory' => 'Nepakanka prekės „' . $item->name .
-                            '“. Reikia: ' . $remaining . ' ' . $item->unit .
+                            '“. Reikia: ' . $remainingQuantity . ' ' . $item->unit .
                             ', turima: ' . $item->quantity . ' ' . $item->unit . '.',
                     ]);
                 }
 
-                $item->quantity -= $remaining;
+                $item->quantity -= $remainingQuantity;
                 $item->save();
 
                 $movement = new InventoryMovement();
@@ -177,7 +177,7 @@ class InventoryService
                 $movement->repair_order_id = $repairOrder->id;
                 $movement->performed_by = $userId;
                 $movement->type = 'used';
-                $movement->quantity = $remaining;
+                $movement->quantity = $remainingQuantity;
                 $movement->notes = 'Automatinis nurašymas užbaigus remontą.';
                 $movement->save();
             }
