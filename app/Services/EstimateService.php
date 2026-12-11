@@ -13,93 +13,152 @@ use Illuminate\Validation\ValidationException;
 
 class EstimateService
 {
+    private function calculateLineTotal(array $item): float
+    {
+        return round(
+            (float) $item['quantity'] * (float) $item['unit_price'],
+            2
+        );
+    }
+
+    private function calculateTotal(array $items): float
+    {
+        $total = 0;
+
+        foreach ($items as $item) {
+            $total += $this->calculateLineTotal($item);
+        }
+
+        return round($total, 2);
+    }
+
+    private function expirePreviousEstimate(
+        RepairOrder $repairOrder
+    ): void {
+        $previousEstimate = $repairOrder->estimates()
+            ->where('is_current', true)
+            ->lockForUpdate()
+            ->first();
+
+        if (!$previousEstimate) {
+            return;
+        }
+
+        $previousEstimate->is_current = false;
+
+        if (in_array($previousEstimate->status, ['sent', 'approved'], true)) {
+            $previousEstimate->status = 'expired';
+        }
+
+        $previousEstimate->approval_token_hash = null;
+        $previousEstimate->save();
+    }
+
+    private function prepareItems(
+        RepairOrder $repairOrder,
+        array $items
+    ): array {
+        foreach ($items as $index => &$item) {
+            if (empty($item['inventory_item_id'])) {
+                $item['inventory_item_id'] = null;
+                continue;
+            }
+
+            $inventoryItem = InventoryItem::query()
+                ->where('tenant_id', $repairOrder->tenant_id)
+                ->find($item['inventory_item_id']);
+
+            if (!$inventoryItem) {
+                throw ValidationException::withMessages([
+                    "items.$index.inventory_item_id" =>
+                        'Pasirinkta inventoriaus prekė nerasta arba nepriklauso jūsų autoservisui.',
+                ]);
+            }
+
+            $item['type'] = $inventoryItem->type;
+            $item['description'] = $inventoryItem->name;
+            $item['oem_number'] = $inventoryItem->oem_number;
+            $item['ap_number'] = $inventoryItem->ap_number;
+        }
+
+        unset($item);
+
+        return $items;
+    }
+
+    private function createEstimateItems(
+        Estimate $estimate,
+        array $items
+    ): void {
+        foreach ($items as $item) {
+            $estimateItem = $estimate->items()->make([
+                'inventory_item_id' => $item['inventory_item_id'],
+                'type' => $item['type'],
+                'description' => $item['description'],
+                'oem_number' => $item['oem_number'] ?? null,
+                'ap_number' => $item['ap_number'] ?? null,
+                'quantity' => $item['quantity'],
+                'unit_price' => $item['unit_price'],
+            ]);
+
+            $estimateItem->total_price =
+                $this->calculateLineTotal($item);
+
+            $estimateItem->save();
+        }
+    }
+
+    public function canCreate(RepairOrder $repairOrder): bool
+    {
+        return in_array($repairOrder->status, [
+                'diagnosing',
+                'awaiting_approval',
+                'in_repair',
+            ], true)
+            && $repairOrder->diagnostics()->exists();
+    }
+
     public function create(
         RepairOrder $repairOrder,
         array $items,
         int $userId
     ): Estimate {
-        foreach ($items as $index => &$item) {
-            if (!empty($item['inventory_item_id'])) {
-                $inventoryItem = InventoryItem::query()
-                    ->find($item['inventory_item_id']);
-
-                if (!$inventoryItem) {
-                    throw ValidationException::withMessages([
-                        "items.$index.inventory_item_id" =>
-                            'Pasirinkta inventoriaus prekė nerasta arba nepriklauso jūsų autoservisui.',
-                    ]);
-                }
-
-                $item['type'] = $inventoryItem->type;
-                $item['description'] = $inventoryItem->name;
-                $item['oem_number'] = $inventoryItem->oem_number;
-                $item['ap_number'] = $inventoryItem->ap_number;
-            } else {
-                $item['inventory_item_id'] = null;
-            }
-        }
-
-        unset($item);
+        $items = $this->prepareItems($repairOrder, $items);
 
         return DB::transaction(function () use (
             $repairOrder,
             $items,
             $userId
         ) {
-            $previousEstimate = $repairOrder->estimates()
-                ->where('is_current', true)
+            $repairOrder = RepairOrder::query()
+                ->forTenant($repairOrder->tenant_id)
                 ->lockForUpdate()
-                ->first();
+                ->findOrFail($repairOrder->id);
+
+            if (!$this->canCreate($repairOrder)) {
+                throw ValidationException::withMessages([
+                    'repair_order' =>
+                        'Netinkama remonto būsena sąmatai kurti.',
+                ]);
+            }
 
             $version = $repairOrder->estimates()->max('version') + 1;
 
-            if ($previousEstimate) {
-                $previousEstimate->is_current = false;
-
-                if (in_array($previousEstimate->status, ['sent', 'approved'])) {
-                    $previousEstimate->status = 'expired';
-                }
-
-                $previousEstimate->save();
-            }
-
-            $totalAmount = 0;
-
-            foreach ($items as $item) {
-                $totalAmount += round(
-                    (float) $item['quantity'] * (float) $item['unit_price'],
-                    2
-                );
-            }
+            $this->expirePreviousEstimate($repairOrder);
 
             $estimate = $repairOrder->estimates()->make();
 
             $estimate->created_by = $userId;
             $estimate->version = $version;
             $estimate->status = 'draft';
-            $estimate->total_amount = $totalAmount;
+            $estimate->total_amount = $this->calculateTotal($items);
             $estimate->is_current = true;
             $estimate->save();
 
-            foreach ($items as $item) {
-                $lineTotal = round(
-                    (float) $item['quantity'] * (float) $item['unit_price'],
-                    2
-                );
+            $this->createEstimateItems($estimate, $items);
 
-                $estimateItem = $estimate->items()->make([
-                    'inventory_item_id' => $item['inventory_item_id'],
-                    'type' => $item['type'],
-                    'description' => $item['description'],
-                    'oem_number' => $item['oem_number'] ?? null,
-                    'ap_number' => $item['ap_number'] ?? null,
-                    'quantity' => $item['quantity'],
-                    'unit_price' => $item['unit_price'],
-                ]);
-
-                $estimateItem->total_price = $lineTotal;
-                $estimateItem->save();
-            }
+            $repairOrder->status = 'diagnosing';
+            $repairOrder->save();
 
             return $estimate;
         });
@@ -107,6 +166,20 @@ class EstimateService
 
     public function send(Estimate $estimate): void
     {
+        if (!$estimate->is_current || $estimate->status !== 'draft') {
+            throw ValidationException::withMessages([
+                'estimate' =>
+                    'Galima siųsti tik aktualią nepatvirtintą sąmatą.',
+            ]);
+        }
+
+        if ($estimate->repairOrder->status !== 'diagnosing') {
+            throw ValidationException::withMessages([
+                'repair_order' =>
+                    'Sąmatą galima siųsti tik diagnostikos etape.',
+            ]);
+        }
+
         $customer = $estimate->repairOrder->customerVehicle->customer;
 
         $token = Str::random(64);

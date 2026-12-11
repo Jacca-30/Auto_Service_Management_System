@@ -12,19 +12,26 @@ use App\Models\InventoryItem;
 
 class EstimateController extends Controller
 {
-    public function create(Request $request, int $repairOrderId): View
-    {
+    public function create(
+        Request $request,
+        EstimateService $estimateService,
+        int $repairOrderId
+    ): View {
         $repairOrder = RepairOrder::query()
             ->forTenant($request->user()->tenant_id)
             ->with(['customerVehicle.customer', 'customerVehicle.vehicle'])
             ->findOrFail($repairOrderId);
 
-        if ($repairOrder->status !== 'diagnosing' ||
-            $repairOrder->diagnostics()->doesntExist()) {
-            abort(403, 'Sąmatą galima kurti tik atlikus diagnostiką.');
-        }
+        $this->authorize('update', $repairOrder);
+
+        abort_unless(
+            $estimateService->canCreate($repairOrder),
+            403,
+            'Netinkama remonto būsena sąmatai kurti.'
+        );
 
         $inventoryItems = InventoryItem::query()
+            ->where('tenant_id', $request->user()->tenant_id)
             ->orderBy('name')
             ->get();
 
@@ -51,15 +58,7 @@ class EstimateController extends Controller
             ->forTenant($request->user()->tenant_id)
             ->findOrFail($repairOrderId);
 
-        if (
-            $repairOrder->status !== 'diagnosing' ||
-            $repairOrder->diagnostics()->doesntExist()
-        ) {
-            return back()->with(
-                'error',
-                'Sąmatą galima kurti tik atlikus diagnostiką.'
-            );
-        }
+        $this->authorize('update', $repairOrder);
 
         $estimateService->create(
             $repairOrder,
@@ -90,19 +89,7 @@ class EstimateController extends Controller
             ])
             ->findOrFail($estimateId);
 
-        if (!$estimate->is_current || $estimate->status !== 'draft') {
-            return back()->with(
-                'error',
-                'Galima siųsti tik aktualią nepatvirtintą sąmatą.'
-            );
-        }
-
-        if ($estimate->repairOrder->status !== 'diagnosing') {
-            return back()->with(
-                'error',
-                'Sąmatą galima siųsti tik diagnostikos etape.'
-            );
-        }
+        $this->authorize('update', $estimate->repairOrder);
 
         $estimateService->send($estimate);
 
