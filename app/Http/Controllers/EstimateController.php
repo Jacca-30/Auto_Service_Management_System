@@ -7,13 +7,8 @@ use App\Models\RepairOrder;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
-use Illuminate\Support\Facades\DB;
-use App\Mail\EstimateSentMail;
-use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Str;
 use App\Models\Estimate;
 use App\Models\InventoryItem;
-use Illuminate\Validation\ValidationException;
 
 class EstimateController extends Controller
 {

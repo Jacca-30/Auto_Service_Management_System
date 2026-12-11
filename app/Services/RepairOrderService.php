@@ -11,9 +11,6 @@ class RepairOrderService
         private InventoryService $inventoryService
     ) {}
 
-    /**
-     * Užbaigia remonto užsakymą.
-     */
     public function complete(
         int $repairOrderId,
         int $tenantId,

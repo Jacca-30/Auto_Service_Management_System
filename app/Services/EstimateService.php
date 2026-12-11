@@ -30,7 +30,6 @@ class EstimateService
                     ]);
                 }
 
-                // Duomenis paimame iš inventoriaus.
                 $item['type'] = $inventoryItem->type;
                 $item['description'] = $inventoryItem->name;
                 $item['oem_number'] = $inventoryItem->oem_number;
@@ -135,6 +134,10 @@ class EstimateService
 
     public function respond(string $token, string $status): bool
     {
+        if (!in_array($status, ['approved', 'rejected'], true)) {
+            return false;
+        }
+
         return DB::transaction(function () use ($token, $status) {
             $estimate = Estimate::query()
                 ->where('approval_token_hash', hash('sha256', $token))

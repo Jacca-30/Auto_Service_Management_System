@@ -22,6 +22,8 @@ class RepairOrderController extends Controller
             ->latest()
             ->paginate(15);
 
+        $this->authorize('viewAny', RepairOrder::class);
+
         return view('repair-orders.index', compact('repairOrders'));
     }
 
@@ -38,6 +40,8 @@ class RepairOrderController extends Controller
             ])
             ->findOrFail($id);
 
+        $this->authorize('view', $repairOrder);
+
         return view('repair-orders.show', compact('repairOrder'));
     }
 
@@ -46,6 +50,8 @@ class RepairOrderController extends Controller
         $repairOrder = RepairOrder::query()
             ->forTenant($request->user()->tenant_id)
             ->findOrFail($id);
+
+        $this->authorize('update', $repairOrder);
 
         if ($repairOrder->status !== 'pending') {
             return back()->with(
@@ -70,6 +76,8 @@ class RepairOrderController extends Controller
             ->forTenant($request->user()->tenant_id)
             ->findOrFail($id);
 
+        $this->authorize('update', $repairOrder);
+
         if ($repairOrder->status !== 'pending') {
             return back()->with(
                 'error',
@@ -91,6 +99,13 @@ class RepairOrderController extends Controller
         RepairOrderService $repairOrderService,
         int $id
     ): RedirectResponse {
+
+        $repairOrder = RepairOrder::query()
+            ->forTenant($request->user()->tenant_id)
+            ->findOrFail($id);
+
+        $this->authorize('update', $repairOrder);
+
         $completed = $repairOrderService->complete(
             $id,
             $request->user()->tenant_id,

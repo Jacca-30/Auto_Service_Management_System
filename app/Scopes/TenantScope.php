@@ -10,9 +10,9 @@ class TenantScope implements Scope
 {
     public function apply(Builder $builder, Model $model): void
     {
-        $user = auth()->user();
+        $tenantId = auth()->user()?->tenant_id;
 
-        if (!$user) {
+        if ($tenantId === null) {
             $builder->whereRaw('1 = 0');
 
             return;
@@ -20,7 +20,7 @@ class TenantScope implements Scope
 
         $builder->where(
             $model->qualifyColumn('tenant_id'),
-            $user->tenant_id
+            $tenantId
         );
     }
 }

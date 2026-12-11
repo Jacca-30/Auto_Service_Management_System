@@ -21,12 +21,6 @@
         </a>
     </div>
 
-    @if (session('success'))
-        <div class="mb-5 rounded-lg border border-green-200 bg-green-50 p-4 text-green-700">
-            {{ session('success') }}
-        </div>
-    @endif
-
     <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
 
         <div class="border-b border-slate-200 px-6 py-5">

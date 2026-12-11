@@ -28,8 +28,8 @@ Route::prefix('estimate')
     Route::post('/respond/{token}/reject', [EstimateResponseController::class, 'reject'])
         ->name('reject');
 
-        Route::get('/result/{status}', [EstimateResponseController::class, 'result'])
-            ->name('result');
+    Route::get('/result/{status}', [EstimateResponseController::class, 'result'])
+        ->name('result');
 });
 
 //Viesa forma
@@ -51,7 +51,8 @@ Route::middleware('guest')->group(function () {
 });
 
 //Autentifikuoti naudotojai
-Route::middleware(['auth', 'role:admin,employee'])->group(function () {
+Route::middleware(['auth', 'role:admin,employee'])
+    ->group(function () {
 
     Route::post('/logout', [LoginController::class, 'destroy'])
         ->name('logout');
