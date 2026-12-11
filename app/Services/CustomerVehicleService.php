@@ -29,7 +29,6 @@ class CustomerVehicleService
         });
     }
 
-
     public function attachVehicle(
         Customer $customer,
         array $data
@@ -65,5 +64,4 @@ class CustomerVehicleService
             return $this->attachVehicle($customer, $data);
         });
     }
-
 }
