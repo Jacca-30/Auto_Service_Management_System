@@ -12,6 +12,8 @@ class RepairOrderController extends Controller
 {
     public function index(Request $request): View
     {
+        $this->authorize('viewAny', RepairOrder::class);
+
         $repairOrders = RepairOrder::query()
             ->forTenant($request->user()->tenant_id)
             ->with([
@@ -21,8 +23,6 @@ class RepairOrderController extends Controller
             ])
             ->latest()
             ->paginate(15);
-
-        $this->authorize('viewAny', RepairOrder::class);
 
         return view('repair-orders.index', compact('repairOrders'));
     }
@@ -45,24 +45,29 @@ class RepairOrderController extends Controller
         return view('repair-orders.show', compact('repairOrder'));
     }
 
-    public function accept(Request $request, int $id): RedirectResponse
-    {
+    public function accept(
+        Request $request,
+        RepairOrderService $repairOrderService,
+        int $id
+    ): RedirectResponse {
+
         $repairOrder = RepairOrder::query()
             ->forTenant($request->user()->tenant_id)
             ->findOrFail($id);
 
         $this->authorize('update', $repairOrder);
 
-        if ($repairOrder->status !== 'pending') {
+        $accepted = $repairOrderService->accept(
+            $repairOrder,
+            $request->user()->id
+        );
+
+        if (!$accepted) {
             return back()->with(
                 'error',
                 'Galima priimti tik laukiančią užklausą.'
             );
         }
-
-        $repairOrder->status = 'accepted';
-        $repairOrder->assigned_to = $request->user()->id;
-        $repairOrder->save();
 
         return back()->with(
             'success',
@@ -70,23 +75,26 @@ class RepairOrderController extends Controller
         );
     }
 
-    public function decline(Request $request, int $id): RedirectResponse
-    {
+    public function decline(
+        Request $request,
+        RepairOrderService $repairOrderService,
+        int $id
+    ): RedirectResponse {
+
         $repairOrder = RepairOrder::query()
             ->forTenant($request->user()->tenant_id)
             ->findOrFail($id);
 
         $this->authorize('update', $repairOrder);
 
-        if ($repairOrder->status !== 'pending') {
+        $declined = $repairOrderService->decline($repairOrder);
+
+        if (!$declined) {
             return back()->with(
                 'error',
                 'Galima atmesti tik laukiančią užklausą.'
             );
         }
-
-        $repairOrder->status = 'declined';
-        $repairOrder->save();
 
         return back()->with(
             'success',

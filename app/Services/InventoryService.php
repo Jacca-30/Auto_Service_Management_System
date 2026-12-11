@@ -140,10 +140,12 @@ class InventoryService
 
             foreach ($requiredQuantities as $inventoryItemId => $requiredQuantity) {
                 $item = InventoryItem::query()
+                    ->where('tenant_id', $tenantId)
                     ->lockForUpdate()
                     ->findOrFail($inventoryItemId);
 
                 $alreadyUsed = InventoryMovement::query()
+                    ->where('tenant_id', $tenantId)
                     ->where('repair_order_id', $repairOrder->id)
                     ->where('inventory_item_id', $item->id)
                     ->where('type', 'used')

@@ -11,6 +11,34 @@ class RepairOrderService
         private InventoryService $inventoryService
     ) {}
 
+    public function accept(
+        RepairOrder $repairOrder,
+        int $userId
+    ): bool {
+        if ($repairOrder->status !== 'pending') {
+            return false;
+        }
+
+        $repairOrder->status = 'accepted';
+        $repairOrder->assigned_to = $userId;
+        $repairOrder->save();
+
+        return true;
+    }
+
+    public function decline(
+        RepairOrder $repairOrder
+    ): bool {
+        if ($repairOrder->status !== 'pending') {
+            return false;
+        }
+
+        $repairOrder->status = 'declined';
+        $repairOrder->save();
+
+        return true;
+    }
+
     public function complete(
         int $repairOrderId,
         int $tenantId,
