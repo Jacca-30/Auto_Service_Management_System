@@ -17,6 +17,7 @@ class DatabaseSeeder extends Seeder
             VehicleSeeder::class,
             CustomerVehicleSeeder::class,
             InventoryItemSeeder::class,
+            EmployeeSeeder::class
         ]);
     }
 }
