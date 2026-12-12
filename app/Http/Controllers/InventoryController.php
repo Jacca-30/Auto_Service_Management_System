@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreInventoryItemRequest;
+use App\Http\Requests\ReceiveInventoryRequest;
+use App\Http\Requests\ConsumeInventoryRequest;
 use App\Models\InventoryItem;
 use App\Services\InventoryService;
 use App\Models\RepairOrder;
@@ -38,19 +41,10 @@ class InventoryController extends Controller
         return view('inventory.create');
     }
 
-    public function store(Request $request): RedirectResponse
-    {
-        $validated = $request->validate([
-            'type' => ['required', 'in:part,material'],
-            'name' => ['required', 'string', 'max:255'],
-            'oem_number' => ['nullable', 'string', 'max:255'],
-            'ap_number' => ['nullable', 'string', 'max:255'],
-            'unit' => ['required', 'string', 'max:50'],
-            'minimum_quantity' => ['required', 'numeric', 'min:0'],
-            'purchase_price' => ['required', 'numeric', 'min:0'],
-        ]);
-
-        $item = new InventoryItem($validated);
+    public function store(
+        StoreInventoryItemRequest $request
+    ): RedirectResponse {
+        $item = new InventoryItem($request->validated());
         $item->tenant_id = $request->user()->tenant_id;
         $item->quantity = 0;
         $item->save();
@@ -61,14 +55,11 @@ class InventoryController extends Controller
     }
 
     public function receive(
-        Request $request,
+        ReceiveInventoryRequest $request,
         InventoryService $inventoryService,
         int $id
     ): RedirectResponse {
-        $validated = $request->validate([
-            'quantity' => ['required', 'numeric', 'gt:0'],
-            'notes' => ['nullable', 'string', 'max:1000'],
-        ]);
+        $validated = $request->validated();
 
         $inventoryService->receive(
             $id,
@@ -85,15 +76,11 @@ class InventoryController extends Controller
     }
 
     public function consume(
-        Request $request,
+        ConsumeInventoryRequest $request,
         InventoryService $inventoryService,
         int $id
     ): RedirectResponse {
-        $validated = $request->validate([
-            'repair_order_id' => ['required', 'integer'],
-            'quantity' => ['required', 'numeric', 'gt:0'],
-            'notes' => ['nullable', 'string', 'max:1000'],
-        ]);
+        $validated = $request->validated();
 
         $inventoryService->consumeFromInventory(
             $id,

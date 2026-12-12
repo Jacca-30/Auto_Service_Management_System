@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreEstimateRequest;
 use App\Services\EstimateService;
 use App\Models\RepairOrder;
 use Illuminate\Http\Request;
@@ -37,25 +38,18 @@ class EstimateController extends Controller
 
         $tenant = $repairOrder->tenant()->firstOrFail();
 
-        return view('estimates.create', compact('repairOrder', 'inventoryItems', 'tenant'));
+        return view('estimates.create', compact(
+            'repairOrder',
+            'inventoryItems',
+            'tenant'
+        ));
     }
 
     public function store(
-        Request $request,
+        StoreEstimateRequest $request,
         EstimateService $estimateService,
         int $repairOrderId
     ): RedirectResponse {
-        $validated = $request->validate([
-            'items' => ['required', 'array', 'min:1'],
-            'items.*.inventory_item_id' => ['nullable', 'integer'],
-            'items.*.type' => ['required', 'in:labor,part,material'],
-            'items.*.description' => ['required', 'string', 'max:255'],
-            'items.*.oem_number' => ['nullable', 'string', 'max:255'],
-            'items.*.ap_number' => ['nullable', 'string', 'max:255'],
-            'items.*.quantity' => ['required', 'numeric', 'gt:0'],
-            'items.*.unit_price' => ['required_if:items.*.type,part,material', 'nullable', 'numeric', 'min:0', 'decimal:0,2',],
-        ]);
-
         $repairOrder = RepairOrder::query()
             ->forTenant($request->user()->tenant_id)
             ->findOrFail($repairOrderId);
@@ -64,7 +58,7 @@ class EstimateController extends Controller
 
         $estimateService->create(
             $repairOrder,
-            $validated['items'],
+            $request->validated('items'),
             $request->user()->id
         );
 
@@ -72,8 +66,6 @@ class EstimateController extends Controller
             ->route('repair-orders.show', $repairOrderId)
             ->with('success', 'Sąmata sėkmingai sukurta.');
     }
-
-
 
     public function send(
         Request $request,
