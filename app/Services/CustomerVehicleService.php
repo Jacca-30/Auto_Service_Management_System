@@ -29,6 +29,19 @@ class CustomerVehicleService
         });
     }
 
+    public function findExistingVehicle(
+        Customer $customer,
+        ?string $licensePlate
+    ): ?CustomerVehicle {
+        if (blank($licensePlate)) {
+            return null;
+        }
+
+        return $customer->customerVehicles()
+            ->where('license_plate', $licensePlate)
+            ->first();
+    }
+
     public function attachVehicle(
         Customer $customer,
         array $data
