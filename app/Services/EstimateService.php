@@ -32,7 +32,7 @@ class EstimateService
         return round($total, 2);
     }
 
-    private function invalidatePreviousEstimate(
+    public function invalidatePreviousEstimate(
         RepairOrder $repairOrder
     ): void {
         $previousEstimate = $repairOrder->estimates()

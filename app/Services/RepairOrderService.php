@@ -8,7 +8,8 @@ use Illuminate\Support\Facades\DB;
 class RepairOrderService
 {
     public function __construct(
-        private InventoryService $inventoryService
+        private InventoryService $inventoryService,
+        private EstimateService $estimateService
     ) {}
 
     public function accept(
@@ -87,21 +88,7 @@ class RepairOrderService
                 return false;
             }
 
-            $estimate = $repairOrder->estimates()
-                ->where('is_current', true)
-                ->lockForUpdate()
-                ->first();
-
-            if ($estimate) {
-                $estimate->is_current = false;
-
-                if ($estimate->status === 'sent') {
-                    $estimate->status = 'expired';
-                }
-
-                $estimate->approval_token_hash = null;
-                $estimate->save();
-            }
+            $this->estimateService->invalidatePreviousEstimate($repairOrder);
 
             $repairOrder->status = 'cancelled';
             $repairOrder->save();
