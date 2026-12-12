@@ -9,6 +9,23 @@ use Illuminate\Support\Facades\DB;
 
 class CustomerVehicleService
 {
+    private function resolveVehicle(array $data): Vehicle
+    {
+        if ($data['vehicle_mode'] === 'existing') {
+            return Vehicle::findOrFail($data['vehicle_id']);
+        }
+
+        return Vehicle::firstOrCreate([
+            'make' => $data['make'],
+            'model' => $data['model'],
+            'year' => $data['year'] ?? null,
+            'fuel_type' => $data['fuel_type'] ?? null,
+            'engine_code' => $data['engine_code'] ?? null,
+            'engine_displacement_cm3' => $data['engine_displacement_cm3'] ?? null,
+            'engine_power_kw' => $data['engine_power_kw'] ?? null,
+            'transmission_type' => $data['transmission_type'] ?? null,
+        ]);
+    }
     public function createCustomerWithVehicle(
         int $tenantId,
         array $data
@@ -46,35 +63,15 @@ class CustomerVehicleService
         Customer $customer,
         array $data
     ): CustomerVehicle {
-        if ($data['vehicle_mode'] === 'existing') {
-            $vehicle = Vehicle::findOrFail($data['vehicle_id']);
-        } else {
-            $vehicle = Vehicle::firstOrCreate([
-                'make' => $data['make'],
-                'model' => $data['model'],
-                'year' => $data['year'] ?? null,
-                'fuel_type' => $data['fuel_type'] ?? null,
-                'engine_code' => $data['engine_code'] ?? null,
-                'engine_displacement_cm3' => $data['engine_displacement_cm3'] ?? null,
-                'engine_power_kw' => $data['engine_power_kw'] ?? null,
-                'transmission_type' => $data['transmission_type'] ?? null,
-            ]);
-        }
-
-        return $customer->customerVehicles()->create([
-            'vehicle_id' => $vehicle->id,
-            'vin' => $data['vin'] ?? null,
-            'license_plate' => $data['license_plate'] ?? null,
-            'reg_cert_number' => $data['reg_cert_number'] ?? null,
-        ]);
-    }
-
-    public function attachVehicleWithTransaction(
-        Customer $customer,
-        array $data
-    ): CustomerVehicle {
         return DB::transaction(function () use ($customer, $data) {
-            return $this->attachVehicle($customer, $data);
+            $vehicle = $this->resolveVehicle($data);
+
+            return $customer->customerVehicles()->create([
+                'vehicle_id' => $vehicle->id,
+                'vin' => $data['vin'] ?? null,
+                'license_plate' => $data['license_plate'] ?? null,
+                'reg_cert_number' => $data['reg_cert_number'] ?? null,
+            ]);
         });
     }
 }

@@ -63,7 +63,7 @@ class CustomerVehicleController extends Controller
             'reg_cert_number' => ['nullable', 'string', 'max:100'],
         ]);
 
-        $customerVehicleService->attachVehicleWithTransaction(
+        $customerVehicleService->attachVehicle(
             $customer,
             $validated
         );

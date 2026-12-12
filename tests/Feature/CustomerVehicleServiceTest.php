@@ -164,7 +164,7 @@ test('attaches an existing vehicle to an existing client using a transaction', f
     ];
 
     $customerVehicle = app(CustomerVehicleService::class)
-        ->attachVehicleWithTransaction($customer, $data);
+        ->attachVehicle($customer, $data);
 
     expect($customerVehicle)
         ->toBeInstanceOf(CustomerVehicle::class)
