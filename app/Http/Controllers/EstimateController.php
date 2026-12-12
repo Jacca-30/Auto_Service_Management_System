@@ -35,7 +35,9 @@ class EstimateController extends Controller
             ->orderBy('name')
             ->get();
 
-        return view('estimates.create', compact('repairOrder', 'inventoryItems'));
+        $tenant = $repairOrder->tenant()->firstOrFail();
+
+        return view('estimates.create', compact('repairOrder', 'inventoryItems', 'tenant'));
     }
 
     public function store(
@@ -51,7 +53,7 @@ class EstimateController extends Controller
             'items.*.oem_number' => ['nullable', 'string', 'max:255'],
             'items.*.ap_number' => ['nullable', 'string', 'max:255'],
             'items.*.quantity' => ['required', 'numeric', 'gt:0'],
-            'items.*.unit_price' => ['required', 'numeric', 'min:0'],
+            'items.*.unit_price' => ['required_if:items.*.type,part,material', 'nullable', 'numeric', 'min:0', 'decimal:0,2',],
         ]);
 
         $repairOrder = RepairOrder::query()

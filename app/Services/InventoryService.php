@@ -25,6 +25,7 @@ class InventoryService
             $notes
         ) {
             $item = InventoryItem::query()
+                ->where('tenant_id', $tenantId)
                 ->lockForUpdate()
                 ->findOrFail($itemId);
 
@@ -60,6 +61,7 @@ class InventoryService
         ) {
             $repairOrder = RepairOrder::query()
                 ->forTenant($tenantId)
+                ->lockForUpdate()
                 ->findOrFail($repairOrderId);
 
             if ($repairOrder->status !== 'in_repair') {
@@ -70,6 +72,7 @@ class InventoryService
             }
 
             $item = InventoryItem::query()
+                ->where('tenant_id', $tenantId)
                 ->lockForUpdate()
                 ->findOrFail($itemId);
 

@@ -69,7 +69,10 @@
                 </span>
                 </div>
 
-                <div id="estimate-items" class="space-y-5">
+                <div id="estimate-items"
+                     data-hourly-rate="{{ $tenant->hourly_rate }}"
+                     data-markup-percentage="{{ $tenant->markup_percentage }}"
+                     class="space-y-4">
 
                     <div class="estimate-item border border-slate-200 rounded-lg p-4 space-y-4">
                         <h3 class="font-semibold text-slate-800">
@@ -92,6 +95,7 @@
                                         data-type="{{ $inventoryItem->type }}"
                                         data-oem="{{ $inventoryItem->oem_number }}"
                                         data-ap="{{ $inventoryItem->ap_number }}"
+                                        data-purchase-price="{{ $inventoryItem->purchase_price }}"
                                     >
                                         {{ $inventoryItem->name }}
                                         @if ($inventoryItem->oem_number)
@@ -183,6 +187,19 @@
                 </button>
             </div>
 
+            <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                <div class="flex items-center justify-between">
+                    <span class="text-lg font-semibold text-slate-800">
+                        Bendra sąmatos suma
+                    </span>
+
+                    <span id="estimate-total"
+                          class="text-2xl font-bold text-slate-800">
+                            0.00 €
+                    </span>
+                </div>
+            </div>
+
             <div class="flex justify-end">
                 <button type="submit"
                         class="px-6 py-3 rounded-lg bg-blue-600 text-white font-semibold hover:bg-blue-700 shadow-sm">
@@ -194,22 +211,25 @@
 
     <script>
         let itemIndex = 1;
+        const hourlyRate = Number(@json($tenant->hourly_rate));
+        const markupPercentage = Number(@json($tenant->markup_percentage));
 
         const inventoryOptions = `
         @foreach ($inventoryItems as $inventoryItem)
-        <option
-            value="{{ $inventoryItem->id }}"
-                data-name="{{ e($inventoryItem->name) }}"
-                data-type="{{ $inventoryItem->type }}"
-                data-oem="{{ e($inventoryItem->oem_number ?? '') }}"
-                data-ap="{{ e($inventoryItem->ap_number ?? '') }}"
-            >
-                {{ $inventoryItem->name }}
-        @if ($inventoryItem->oem_number)
-        (OEM: {{ $inventoryItem->oem_number }})
+            <option
+                value="{{ $inventoryItem->id }}"
+                    data-name="{{ e($inventoryItem->name) }}"
+                    data-type="{{ $inventoryItem->type }}"
+                    data-oem="{{ e($inventoryItem->oem_number ?? '') }}"
+                    data-ap="{{ e($inventoryItem->ap_number ?? '') }}"
+                    data-purchase-price="{{ $inventoryItem->purchase_price }}"
+                >
+                    {{ $inventoryItem->name }}
+                @if ($inventoryItem->oem_number)
+                    (OEM: {{ $inventoryItem->oem_number }})
                 @endif
-        </option>
-@endforeach
+            </option>
+        @endforeach
         `;
 
         function fillInventoryItem(select) {
@@ -217,9 +237,16 @@
             const option = select.options[select.selectedIndex];
             const inventoryId = select.value;
 
-            item.querySelector('input[name$="[inventory_item_id]"]').value = inventoryId;
+            item.querySelector('input[name$="[inventory_item_id]"]').value =
+                inventoryId;
 
             if (!inventoryId) {
+                item.querySelector('input[name$="[description]"]').value = '';
+                item.querySelector('input[name$="[oem_number]"]').value = '';
+                item.querySelector('input[name$="[ap_number]"]').value = '';
+                item.querySelector('input[name$="[unit_price]"]').value = '';
+
+                updateItemPrice(item);
                 return;
             }
 
@@ -234,6 +261,66 @@
 
             item.querySelector('select[name$="[type]"]').value =
                 option.dataset.type || 'part';
+
+            updateItemPrice(item);
+        }
+
+        function updateItemPrice(item) {
+            const inventorySelect = item.querySelector('.inventory-select');
+            const typeSelect = item.querySelector('select[name$="[type]"]');
+            const priceInput = item.querySelector('input[name$="[unit_price]"]');
+
+            if (inventorySelect.value) {
+                const option =
+                    inventorySelect.options[inventorySelect.selectedIndex];
+
+                const purchasePrice = Number(option.dataset.purchasePrice);
+
+                typeSelect.value = option.dataset.type;
+                typeSelect.disabled = true;
+
+                priceInput.value = (
+                    purchasePrice * (1 + markupPercentage / 100)
+                ).toFixed(2);
+
+                priceInput.readOnly = true;
+            } else {
+                typeSelect.disabled = false;
+
+                if (typeSelect.value === 'labor') {
+                    priceInput.value = hourlyRate.toFixed(2);
+                    priceInput.readOnly = true;
+                } else {
+                    if (priceInput.readOnly) {
+                        priceInput.value = '';
+                    }
+
+                    priceInput.readOnly = false;
+                }
+            }
+
+            priceInput.classList.toggle('bg-slate-100', priceInput.readOnly);
+
+            updateEstimateTotal();
+        }
+
+        function updateEstimateTotal() {
+            let total = 0;
+
+            document.querySelectorAll('.estimate-item').forEach(item => {
+                const quantity = Number(
+                    item.querySelector('input[name$="[quantity]"]').value
+                );
+
+                const unitPrice = Number(
+                    item.querySelector('input[name$="[unit_price]"]').value
+                );
+
+                total += Math.round(quantity * unitPrice * 100) / 100;
+            });
+
+            document.getElementById('estimate-total').textContent =
+                total.toFixed(2) + ' €';
         }
 
         function addItem() {
@@ -332,7 +419,36 @@
         `;
 
             container.appendChild(item);
+            updateItemPrice(item);
             itemIndex++;
         }
+
+        const estimateItems = document.getElementById('estimate-items');
+
+        estimateItems.addEventListener('change', function (event) {
+            if (event.target.matches('select[name$="[type]"]')) {
+                updateItemPrice(event.target.closest('.estimate-item'));
+            }
+        });
+
+        estimateItems.addEventListener('input', function (event) {
+            if (
+                event.target.matches('input[name$="[quantity]"]') ||
+                event.target.matches('input[name$="[unit_price]"]')
+            ) {
+                updateEstimateTotal();
+            }
+        });
+
+        estimateItems.closest('form').addEventListener('submit', function () {
+            estimateItems.querySelectorAll('select[name$="[type]"]')
+                .forEach(select => {
+                    select.disabled = false;
+                });
+        });
+
+        document.querySelectorAll('.estimate-item').forEach(item => {
+            updateItemPrice(item);
+        });
     </script>
 @endsection

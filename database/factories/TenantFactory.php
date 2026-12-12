@@ -18,6 +18,8 @@ class TenantFactory extends Factory
             'phone' => fake()->phoneNumber(),
             'address' => fake()->address(),
             'slug' => fake()->unique()->slug(),
+            'hourly_rate' => 40.00,
+            'markup_percentage' => 0.00,
         ];
     }
 }

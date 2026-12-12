@@ -10,6 +10,7 @@ use App\Http\Controllers\DiagnosticController;
 use App\Http\Controllers\EstimateController;
 use App\Http\Controllers\EstimateResponseController;
 use App\Http\Controllers\InventoryController;
+use App\Http\Controllers\TenantSettingsController;
 
 Route::get('/', function () {
     return redirect()->route('login');
@@ -138,3 +139,16 @@ Route::middleware(['auth', 'role:admin,employee'])
             ->name('show');
     });
 });
+
+//Admin
+
+Route::middleware(['auth', 'role:admin'])
+    ->prefix('settings')
+    ->name('settings.')
+    ->group(function () {
+        Route::get('/', [TenantSettingsController::class, 'edit'])
+            ->name('edit');
+
+        Route::patch('/', [TenantSettingsController::class, 'update'])
+            ->name('update');
+    });

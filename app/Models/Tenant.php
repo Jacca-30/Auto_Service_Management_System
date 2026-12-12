@@ -15,7 +15,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $slug
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
- *
+ * @property string $hourly_rate
+ * @property string $markup_percentage
  * @property-read \Illuminate\Database\Eloquent\Collection<int, User> $users
  */
 
@@ -29,6 +30,8 @@ class Tenant extends Model
         'phone',
         'address',
         'slug',
+        'hourly_rate',
+        'markup_percentage',
     ];
 
     public function users(): HasMany

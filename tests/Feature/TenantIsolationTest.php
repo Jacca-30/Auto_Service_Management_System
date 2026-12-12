@@ -200,6 +200,7 @@ test('tenant cannot access or update another tenant customers', function () {
     ]);
 });
 
+//HTTP testai
 test('tenant cannot accept another tenant repair order via HTTP', function () {
     $tenantA = Tenant::factory()->create();
     $tenantB = Tenant::factory()->create();
@@ -222,5 +223,82 @@ test('tenant cannot accept another tenant repair order via HTTP', function () {
     $this->assertDatabaseHas('repair_orders', [
         'id' => $orderB->id,
         'status' => 'pending',
+    ]);
+});
+
+test('tenant can view its own repair order via HTTP', function () {
+    $tenant = Tenant::factory()->create();
+
+    $user = User::factory()->create([
+        'tenant_id' => $tenant->id,
+        'role' => 'employee',
+    ]);
+
+    $this->actingAs($user);
+
+    $customer = Customer::factory()->create([
+        'tenant_id' => $tenant->id,
+    ]);
+
+    $customerVehicle = \App\Models\CustomerVehicle::factory()->create([
+        'customer_id' => $customer->id,
+    ]);
+
+    $order = RepairOrder::factory()->create([
+        'tenant_id' => $tenant->id,
+        'customer_vehicle_id' => $customerVehicle->id,
+        'status' => 'pending',
+    ]);
+
+    $this->get('/repair-orders/' . $order->id)
+        ->assertOk()
+        ->assertViewHas('repairOrder', function ($repairOrder) use ($order) {
+            return $repairOrder->id === $order->id;
+        });
+});
+
+test('tenant cannot view another tenant repair order via HTTP', function () {
+    $tenantA = Tenant::factory()->create();
+    $tenantB = Tenant::factory()->create();
+
+    $userA = User::factory()->create([
+        'tenant_id' => $tenantA->id,
+        'role' => 'employee',
+    ]);
+
+    $orderB = RepairOrder::factory()->create([
+        'tenant_id' => $tenantB->id,
+        'status' => 'pending',
+    ]);
+
+    $this->actingAs($userA);
+
+    $this->get('/repair-orders/' . $orderB->id)
+        ->assertNotFound();
+});
+
+test('tenant can accept its own repair order via HTTP', function () {
+    $tenant = Tenant::factory()->create();
+
+    $user = User::factory()->create([
+        'tenant_id' => $tenant->id,
+        'role' => 'employee',
+    ]);
+
+    $order = RepairOrder::factory()->create([
+        'tenant_id' => $tenant->id,
+        'status' => 'pending',
+    ]);
+
+    $this->actingAs($user);
+
+    $this->patch('/repair-orders/' . $order->id . '/accept')
+        ->assertRedirect()
+        ->assertSessionHas('success');
+
+    $this->assertDatabaseHas('repair_orders', [
+        'id' => $order->id,
+        'status' => 'accepted',
+        'assigned_to' => $user->id,
     ]);
 });

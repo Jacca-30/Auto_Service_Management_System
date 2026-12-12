@@ -9,7 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
-test('creates client and assigns him an existing vehicle from catalog', function () {
+test('creates client and assigns him an existing vehicle from existing vehicle list', function () {
     $tenant = Tenant::factory()->create();
 
     $vehicle = Vehicle::factory()->create([

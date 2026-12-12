@@ -58,9 +58,16 @@ class EstimateService
         RepairOrder $repairOrder,
         array $items
     ): array {
+        $tenant = $repairOrder->tenant()->firstOrFail();
+
         foreach ($items as $index => &$item) {
             if (empty($item['inventory_item_id'])) {
                 $item['inventory_item_id'] = null;
+
+                if ($item['type'] === 'labor') {
+                    $item['unit_price'] = $tenant->hourly_rate;
+                }
+
                 continue;
             }
 
@@ -79,6 +86,12 @@ class EstimateService
             $item['description'] = $inventoryItem->name;
             $item['oem_number'] = $inventoryItem->oem_number;
             $item['ap_number'] = $inventoryItem->ap_number;
+
+            $item['unit_price'] = round(
+                (float) $inventoryItem->purchase_price *
+                (1 + (float) $tenant->markup_percentage / 100),
+                2
+            );
         }
 
         unset($item);
@@ -123,8 +136,6 @@ class EstimateService
         array $items,
         int $userId
     ): Estimate {
-        $items = $this->prepareEstimateItems($repairOrder, $items);
-
         return DB::transaction(function () use (
             $repairOrder,
             $items,
@@ -141,6 +152,8 @@ class EstimateService
                         'Netinkama remonto būsena sąmatai kurti.',
                 ]);
             }
+
+            $items = $this->prepareEstimateItems($repairOrder, $items);
 
             $version = $repairOrder->estimates()->max('version') + 1;
 

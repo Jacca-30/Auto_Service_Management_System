@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="lt">
 <head>
@@ -40,6 +39,13 @@
                    class="rounded-lg px-4 py-2 text-sm font-medium transition hover:bg-slate-700">
                     📦 Inventorius
                 </a>
+
+                @if (auth()->user()->isAdmin())
+                    <a href="{{ route('settings.edit') }}"
+                       class="rounded-lg px-4 py-2 text-sm font-medium transition hover:bg-slate-700">
+                        ⚙️ Nustatymai
+                    </a>
+                @endif
 
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
