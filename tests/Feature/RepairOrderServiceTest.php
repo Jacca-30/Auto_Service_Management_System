@@ -6,6 +6,7 @@ use App\Models\Customer;
 use App\Models\CustomerVehicle;
 use App\Models\RepairOrder;
 use App\Models\Estimate;
+use App\Services\EstimateService;
 use App\Models\EstimateItem;
 use App\Models\InventoryItem;
 use App\Services\RepairOrderService;
@@ -179,4 +180,77 @@ test('repair order can be completed and inventory is consumed', function () {
         'type' => 'used',
         'quantity' => '2.00',
     ]);
+});
+
+test('accepted repair order can be cancelled', function () {
+    $this->repairOrder->status = 'accepted';
+    $this->repairOrder->save();
+
+    $result = $this->service->cancel(
+        $this->repairOrder->id,
+        $this->tenant->id
+    );
+
+    expect($result)->toBeTrue();
+
+    expect($this->repairOrder->fresh()->status)
+        ->toBe('cancelled');
+});
+
+test('repair order in repair cannot be cancelled', function () {
+    $this->repairOrder->status = 'in_repair';
+    $this->repairOrder->save();
+
+    $result = $this->service->cancel(
+        $this->repairOrder->id,
+        $this->tenant->id
+    );
+
+    expect($result)->toBeFalse();
+
+    expect($this->repairOrder->fresh()->status)
+        ->toBe('in_repair');
+});
+
+test('cancelling repair order invalidates estimate approval', function () {
+    $this->repairOrder->status = 'awaiting_approval';
+    $this->repairOrder->save();
+
+    $approvalToken = 'test-approval-token';
+
+    $estimate = new Estimate();
+    $estimate->repair_order_id = $this->repairOrder->id;
+    $estimate->created_by = $this->user->id;
+    $estimate->version = 1;
+    $estimate->status = 'sent';
+    $estimate->is_current = true;
+    $estimate->total_amount = 60;
+    $estimate->approval_token_hash = hash('sha256', $approvalToken);
+    $estimate->expires_at = now()->addDay();
+    $estimate->sent_at = now();
+    $estimate->save();
+
+    $result = $this->service->cancel(
+        $this->repairOrder->id,
+        $this->tenant->id
+    );
+
+    expect($result)->toBeTrue();
+
+    $estimate->refresh();
+
+    expect($estimate->status)->toBe('expired');
+    expect((bool) $estimate->is_current)->toBeFalse();
+    expect($estimate->approval_token_hash)->toBeNull();
+
+    $decisionProcessed = app(EstimateService::class)
+        ->processCustomerDecision($approvalToken, 'approved');
+
+    expect($decisionProcessed)->toBeFalse();
+
+    expect($this->repairOrder->fresh()->status)
+        ->toBe('cancelled');
+
+    expect($estimate->fresh()->status)
+        ->toBe('expired');
 });

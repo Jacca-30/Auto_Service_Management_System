@@ -102,6 +102,9 @@ Route::middleware(['auth', 'role:admin,employee'])
             Route::patch('/{id}/complete', [RepairOrderController::class, 'complete'])
                 ->name('complete');
 
+            Route::patch('/{repairOrderId}/cancel', [RepairOrderController::class, 'cancel'])
+                ->name('cancel');
+
             Route::post('/{repairOrderId}/diagnostics', [DiagnosticController::class, 'store'])
                 ->name('diagnostics.store');
 

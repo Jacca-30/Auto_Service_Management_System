@@ -132,4 +132,30 @@ class RepairOrderController extends Controller
             'Remontas užbaigtas, inventoriaus prekės nurašytos.'
         );
     }
+
+    public function cancel(
+        Request $request,
+        RepairOrderService $repairOrderService,
+        int $repairOrderId
+    ): RedirectResponse {
+        $repairOrder = RepairOrder::query()
+            ->forTenant($request->user()->tenant_id)
+            ->findOrFail($repairOrderId);
+
+        $this->authorize('update', $repairOrder);
+
+        if (!$repairOrderService->cancel(
+            $repairOrder->id,
+            $request->user()->tenant_id
+        )) {
+            return back()->withErrors([
+                'status' => 'Šio remonto užsakymo atšaukti negalima.',
+            ]);
+        }
+
+        return back()->with(
+            'success',
+            'Remonto užsakymas atšauktas.'
+        );
+    }
 }

@@ -13,6 +13,7 @@
             'awaiting_approval' => 'Laukia patvirtinimo',
             'in_repair' => 'Remontuojamas',
             'completed' => 'Užbaigtas',
+            'cancelled' => 'Atšauktas',
         ];
 
         $statusClasses = [
@@ -23,6 +24,7 @@
             'awaiting_approval' => 'bg-orange-100 text-orange-800',
             'in_repair' => 'bg-indigo-100 text-indigo-800',
             'completed' => 'bg-green-100 text-green-800',
+            'cancelled' => 'bg-red-100 text-red-800',
         ];
     @endphp
 
@@ -95,6 +97,30 @@
                     </button>
                 </form>
             </div>
+        </div>
+    @endif
+
+    @if (in_array($repairOrder->status, [
+    'accepted',
+    'diagnosing',
+    'awaiting_approval'
+]))
+        <div class="mb-8 rounded-xl border border-slate-200
+                bg-white p-6 shadow-sm">
+
+            <form action="{{ route('repair-orders.cancel', $repairOrder->id) }}"
+                  method="POST"
+                  onsubmit="return confirm('Ar tikrai norite atšaukti remontą?')">
+                @csrf
+                @method('PATCH')
+
+                <button type="submit"
+                        class="rounded-lg bg-red-600 px-5 py-3
+                           text-sm font-semibold text-white
+                           hover:bg-red-700">
+                    Atšaukti remontą
+                </button>
+            </form>
         </div>
     @endif
 
@@ -350,7 +376,11 @@
 
                             <div class="flex flex-wrap gap-2">
 
-                                @if ($estimate->is_current && $estimate->status === 'draft')
+                                @if (
+                                    $estimate->is_current &&
+                                    $estimate->status === 'draft' &&
+                                    $repairOrder->status === 'diagnosing'
+                                )
                                     <form action="{{ route('repair-orders.estimates.send', $estimate->id) }}"
                                           method="POST"
                                           onsubmit="return confirm('Ar tikrai norite išsiųsti šią sąmatą klientui?')">
@@ -461,7 +491,11 @@
         @endif
 
         @if (
-            $repairOrder->status === 'diagnosing' &&
+            in_array($repairOrder->status, [
+                'diagnosing',
+                'awaiting_approval',
+                'in_repair'
+            ]) &&
             $repairOrder->diagnostics->isNotEmpty()
         )
             <div class="mt-6 border-t border-slate-200 pt-5">

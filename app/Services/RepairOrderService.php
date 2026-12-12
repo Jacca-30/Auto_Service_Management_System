@@ -70,4 +70,43 @@ class RepairOrderService
             return true;
         });
     }
+
+    public function cancel(int $repairOrderId, int $tenantId): bool
+    {
+        return DB::transaction(function () use ($repairOrderId, $tenantId) {
+            $repairOrder = RepairOrder::query()
+                ->forTenant($tenantId)
+                ->lockForUpdate()
+                ->findOrFail($repairOrderId);
+
+            if (!in_array($repairOrder->status, [
+                'accepted',
+                'diagnosing',
+                'awaiting_approval',
+            ], true)) {
+                return false;
+            }
+
+            $estimate = $repairOrder->estimates()
+                ->where('is_current', true)
+                ->lockForUpdate()
+                ->first();
+
+            if ($estimate) {
+                $estimate->is_current = false;
+
+                if ($estimate->status === 'sent') {
+                    $estimate->status = 'expired';
+                }
+
+                $estimate->approval_token_hash = null;
+                $estimate->save();
+            }
+
+            $repairOrder->status = 'cancelled';
+            $repairOrder->save();
+
+            return true;
+        });
+    }
 }
