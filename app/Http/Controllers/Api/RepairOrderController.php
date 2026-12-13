@@ -17,7 +17,7 @@ class RepairOrderController extends Controller
 
         $repairOrders = RepairOrder::forTenant($tenantId)
             ->latest()
-            ->get(['id', 'status', 'customer_complaint']);
+            ->get(['id', 'status', 'customer_complaint', 'created_at']);
 
         return response()->json($repairOrders);
     }
