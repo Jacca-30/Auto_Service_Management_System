@@ -22,11 +22,7 @@ class DiagnosticService
                 ->lockForUpdate()
                 ->findOrFail($repairOrder->id);
 
-            if (!in_array(
-                $repairOrder->status,
-                ['accepted', 'diagnosing'],
-                true
-            )) {
+            if ($repairOrder->status !== 'accepted') {
                 return false;
             }
 

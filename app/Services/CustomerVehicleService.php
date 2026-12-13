@@ -48,7 +48,7 @@ class CustomerVehicleService
 
     public function findExistingVehicle(
         Customer $customer,
-        ?string $licensePlate
+        ?string $licensePlate,
     ): ?CustomerVehicle {
         if (blank($licensePlate)) {
             return null;
