@@ -28,6 +28,8 @@ RUN printf '<Directory /var/www/html/public>\n\
 
 COPY . .
 
+RUN touch .env
+
 RUN composer install --no-interaction --prefer-dist --optimize-autoloader
 
 COPY --from=frontend /app/public/build ./public/build

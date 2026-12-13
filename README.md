@@ -1,58 +1,210 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Individualaus autoserviso valdymo sistema (IAVS)
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+IAVS – internetinė sistema, skirta individualių mechanikų ir nedidelių autoservisų veiklai valdyti. Sistema palaiko kelis nepriklausomus autoservisus, kurių duomenys atskiriami pagal `tenant_id`.
 
-## About Laravel
+## Funkcionalumas
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- Klientų ir automobilių valdymas.
+- Vieša remonto užklausos forma, neleidžianti perrašyti esamų klientų kontaktinių duomenų.
+- Remonto užsakymų, diagnostikos ir sąmatų valdymas.
+- Sąmatų siuntimas klientui ir jų patvirtinimas arba atmetimas.
+- Inventoriaus ir atsargų judėjimo valdymas.
+- Individualūs autoservisų valandiniai įkainiai ir antkainiai.
+- Administratoriaus ir darbuotojo rolės.
+- Remonto užsakymų API.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Technologijos
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+PHP, Laravel, Blade, Tailwind CSS, JavaScript, MariaDB, Laravel Sanctum, Pest, Docker ir Docker Compose.
 
-## Learning Laravel
+## 1. Pradinis paruošimas
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+Reikalingi Git, Docker ir Docker Compose (Windows aplinkoje galima naudoti Docker Desktop). Atskirai diegti PHP, Composer, Node.js ar MariaDB nereikia.
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+Nuklonuokite repozitoriją ir terminale atidarykite projekto katalogą.
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+### 1.1. Aplinkos konfigūracija
 
-## Agentic Development
+Windows PowerShell:
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
-
-```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+```powershell
+Copy-Item .env.docker.example .env.docker
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Linux / macOS:
 
-## Contributing
+```bash
+cp .env.docker.example .env.docker
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+### 1.2. Aplikacijos image sukūrimas
 
-## Code of Conduct
+```bash
+docker compose --env-file .env.docker build
+```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+Pirmasis build gali užtrukti kelias minutes ar ilgiau, nes diegiamos priklausomybės ir kompiliuojami frontend failai.
 
-## Security Vulnerabilities
+### 1.3. Aplikacijos rakto generavimas
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+```bash
+docker compose --env-file .env.docker run --rm --no-deps app php artisan key:generate --show
+```
 
-## License
+Gautą raktą (įskaitant `base64:` prefiksą) įrašykite į `.env.docker` failo `APP_KEY` kintamąjį.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+### 1.4. Duomenų bazės paruošimas
+
+```bash
+docker compose --env-file .env.docker run --rm app php artisan migrate --seed
+```
+
+Migracijos sukuria duomenų bazės lenteles, o seederiai – demonstracinius duomenis. SQL failo importuoti nereikia. Šį veiksmą atlikite pradinio paruošimo metu.
+
+## 2. Sistemos paleidimas
+
+Po pradinio paruošimo sistema paleidžiama viena komanda:
+
+```bash
+docker compose --env-file .env.docker up -d
+```
+
+Sistema pasiekiama adresu http://localhost:8080 (jeigu `compose.yaml` naudojamas 8080 prievadas). `APP_URL` reikšmė `.env.docker` faile turi atitikti šį adresą.
+
+Sistemos sustabdymas:
+
+```bash
+docker compose --env-file .env.docker down
+```
+
+Duomenų bazės duomenys išsaugomi `db_data` volume. Komanda `down -v` papildomai pašalina volume ir ištrina duomenų bazės duomenis.
+
+## 3. Demonstracinės paskyros
+
+| Autoservisas | Rolė | El. paštas | Slaptažodis |
+|---|---|---|---|
+| Vilnius | Administratorius | admin1@example.com | VilniusAdmin#2026 |
+| Vilnius | Darbuotojas | employee1@example.com | VilniusEmployee#2026 |
+| Kaunas | Administratorius | admin2@example.com | KaunasAdmin#2026 |
+| Kaunas | Darbuotojas | employee2@example.com | KaunasEmployee#2026 |
+
+Paskyros skirtos tik vietinei demonstracinei aplinkai.
+
+Viešos remonto užklausos formos:
+
+- `/request/autoservisas-vilnius`
+- `/request/autoservisas-kaunas`
+
+## 4. Docker konfigūracija
+
+`Dockerfile` aprašo aplikacijos image kūrimą, įskaitant PHP priklausomybes ir frontend kompiliavimą. `compose.yaml` aprašo du servisus:
+
+- `app` – Laravel aplikacija su Apache ir PHP.
+- `db` – MariaDB duomenų bazė.
+
+Aplikacijos aplinkos kintamieji perduodami naudojant `env_file`, o MariaDB konfigūracija – naudojant `environment`. Compose parametrų reikšmės gaunamos iš `.env.docker`, nurodyto su `--env-file`. Aplikacija pasiekia duomenų bazę vidiniame Docker tinkle adresu `db`.
+
+## 5. Elektroninio pašto konfigūracija
+
+### Demonstracinis režimas
+
+Pagal nutylėjimą naudojamas `MAIL_MAILER=log`. Laiškai nėra pristatomi į gavėjo pašto dėžutę – jų turinys įrašomas į Laravel žurnalą.
+
+Išsiuntus sąmatą, žurnalą galima peržiūrėti komanda:
+
+```bash
+docker compose --env-file .env.docker exec app tail -n 150 storage/logs/laravel.log
+```
+
+Laiško turinyje pateikiama sąmatos atsakymo nuoroda, kurią galima atidaryti naršyklėje.
+
+### Gmail SMTP režimas
+
+Norint siųsti tikrus laiškus, `.env.docker` faile nustatoma:
+
+```dotenv
+MAIL_MAILER=smtp
+MAIL_SCHEME=smtp
+MAIL_HOST=smtp.gmail.com
+MAIL_PORT=587
+MAIL_USERNAME=your-account@gmail.com
+MAIL_PASSWORD="your-app-password"
+MAIL_FROM_ADDRESS=your-account@gmail.com
+MAIL_FROM_NAME=IAVS
+```
+
+Reikalinga Gmail paskyra su įjungtu dviejų žingsnių patvirtinimu ir aplikacijos slaptažodžiu (App Password). Tikri prisijungimo duomenys į repozitoriją nekeliami.
+
+Pakeitus konfigūraciją, aplikacijos konteineris sukuriamas iš naujo:
+
+```bash
+docker compose --env-file .env.docker up -d --force-recreate app
+```
+
+## 6. Automatiniai testai
+
+Paleidus sistemą, visus testus galima vykdyti komanda:
+
+```bash
+docker compose --env-file .env.docker exec -e APP_ENV=testing -e DB_CONNECTION=sqlite -e DB_DATABASE=:memory: -e DB_URL= -e MAIL_MAILER=array app php artisan test
+```
+
+Testams naudojama atskira SQLite duomenų bazė operatyviojoje atmintyje, todėl testai neturi keisti demonstracinės MariaDB duomenų bazės.
+
+### Kokybės atributo – saugumo – patikrinimas
+
+Tikslas: vieno autoserviso darbuotojas negali peržiūrėti ar pakeisti kito autoserviso remonto užsakymo.
+
+```bash
+docker compose --env-file .env.docker exec -e APP_ENV=testing -e DB_CONNECTION=sqlite -e DB_DATABASE=:memory: -e DB_URL= -e MAIL_MAILER=array app php artisan test --filter=TenantIsolationTest
+```
+
+Išsamūs sėkmės kriterijai, bandymo sąlygos ir faktiniai rezultatai pateikiami [kokybės atributo patikrinimo dokumente](docs/quality-attribute.md).
+
+Papildomai tikrinama, kad viešojoje remonto užklausos formoje nebūtų perrašomi esamų klientų kontaktiniai duomenys. Ši apsauga nepakeičia kliento tapatybės patvirtinimo.
+
+```bash
+docker compose --env-file .env.docker exec -e APP_ENV=testing -e DB_CONNECTION=sqlite -e DB_DATABASE=:memory: -e DB_URL= -e MAIL_MAILER=array app php artisan test --filter=PublicRepairRequestTest
+```
+
+## 7. API naudojimas
+
+API autentifikacijai naudojamas Laravel Sanctum. Užklausoje perduodamas Bearer token.
+
+| Metodas | Adresas | Paskirtis |
+|---|---|---|
+| GET | `/api/repair-orders` | Savo autoserviso užsakymų sąrašas |
+| GET | `/api/repair-orders/{id}` | Konkretaus savo autoserviso užsakymo duomenys |
+
+Demonstracinio token sukūrimas:
+
+```bash
+docker compose --env-file .env.docker exec app php artisan tinker
+```
+
+```php
+$user = App\Models\User::where('email', 'employee1@example.com')->firstOrFail();
+$user->createToken('demo-api')->plainTextToken;
+```
+
+Nukopijuokite gautą token ir išeikite iš Tinker komanda `exit`.
+
+Užklausos pavyzdys (PowerShell):
+
+```powershell
+$token = "CIA_IRASYKITE_TOKEN"
+curl.exe -i -H "Accept: application/json" -H "Authorization: Bearer $token" http://localhost:8080/api/repair-orders
+```
+
+Be galiojančio token grąžinamas HTTP 401. Užklausa su kito autoserviso užsakymo ID grąžina HTTP 404. Kiekviena užklausa autentifikuojama pagal joje pateiktą token, o naudotojo ir užsakymų duomenys gaunami iš duomenų bazės. API nepriklauso nuo ankstesnės užklausos būsenos serverio proceso atmintyje.
+
+## 8. Architektūros dokumentacija
+
+- [III etapo architektūros dokumentas](docs/architecture.pdf)
+- [Kokybės atributo patikrinimo rezultatai](docs/quality-attribute.md)
+- [Saugumo atributo testai](tests/Feature/TenantIsolationTest.php)
+- [Rolių ir nustatymų testai](tests/Feature/TenantSettingsTest.php)
+- [Kainodaros testai](tests/Feature/EstimateServiceTest.php)
+- [API testai](tests/Feature/RepairOrderApiTest.php)
+
+Architektūros dokumente pateikiama sistemos sandara, projektavimo sprendimai, kokybės atributo patikrinimo apibendrinimas, SaaS veikimas, pokyčiai nuo I etapo ir AI panaudojimas.
