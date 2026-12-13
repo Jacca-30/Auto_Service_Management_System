@@ -40,7 +40,7 @@ Klientas - sistemoje nesiregistruoja ir neprisijungia. Jis gali viešoje formoje
 • Internetinių mokėjimų apdorojimas ir integracija su buhalterinės apskaitos sistemomis.  
 • Klientų paskyrų kūrimas ir savitarnos portalo kūrimas.  
 • SMS pranešimų siuntimas.  
-• Kelių autoservisų valdymas vienoje sistemoje.
+• Kelių autoservisų valdymas vienoje paskyroje.
 
 ## 3. Pagrindinis modulis
 
